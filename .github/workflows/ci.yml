@@ -138,8 +138,10 @@ jobs:
           SKIP_TINYGRAD_COMPILE=1 scons --minimal -j"$(nproc)"
       - name: Verify key artifacts
         run: |
-          test -f openpilot/common/params_c.so
+          test -f openpilot/common/libparams_c.so
           ls msgq_repo/msgq/_ipc*.so
           ls msgq_repo/msgq/visionipc/_visionipc*.so
           ls rednose_repo/rednose/helpers/ekf_sym_pyx.so
           test -f openpilot/selfdrive/pandad/pandad
+          test -f openpilot/system/loggerd/loggerd
+          test -f openpilot/system/loggerd/encoderd

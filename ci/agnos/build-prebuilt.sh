@@ -86,7 +86,7 @@ check() {
 check_if_any() {
   if compgen -G "$BUILD_DIR/$1" > /dev/null; then echo "  ok   $1"; else echo "  MISSING $1"; missing=1; fi
 }
-check openpilot/common/params_c.so
+check openpilot/common/libparams_c.so
 check_if_any 'msgq_repo/msgq/_ipc*.so'
 check_if_any 'msgq_repo/msgq/visionipc/_visionipc*.so'
 check rednose_repo/rednose/helpers/ekf_sym_pyx.so
