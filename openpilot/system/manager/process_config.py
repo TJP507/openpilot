@@ -13,6 +13,7 @@ from openpilot.sunnypilot.mapd.mapd_manager import MAPD_PATH
 
 from openpilot.sunnypilot.models.helpers import get_active_model_runner
 from openpilot.sunnypilot.sunnylink.utils import sunnylink_need_register, sunnylink_ready, use_sunnylink_uploader
+from openpilot.sunnypilot.webdashcam import config as webdashcam_config
 
 WEBCAM = os.getenv("USE_WEBCAM") is not None
 
@@ -73,6 +74,10 @@ def livestream(started: bool, params: Params, CP: car.CarParams) -> bool:
 
 def use_copyparty(started, params, CP: car.CarParams) -> bool:
   return bool(params.get_bool("EnableCopyparty"))
+
+def use_webdashcam(started, params, CP: car.CarParams) -> bool:
+  # Only run while off-road: the web dash cam must never be available while driving.
+  return (not PC) and (not started) and webdashcam_config.get_enabled()
 
 def sunnylink_ready_shim(started, params, CP: car.CarParams) -> bool:
   """Shim for sunnylink_ready to match the process manager signature."""
@@ -183,6 +188,13 @@ procs += [
   PythonProcess("mapd_manager", "openpilot.sunnypilot.mapd.mapd_manager", always_run),
 
   PythonProcess("gps_fuser", "openpilot.sunnypilot.selfdrive.locationd.gps_fuser", only_onroad),
+
+  # web dash cam (password protected downloads; runs whenever enabled and refuses
+  # requests unless the car is parked, so it survives onroad/offroad transitions)
+  PythonProcess("webdashcam", "openpilot.sunnypilot.webdashcam.server", use_webdashcam, enabled=not PC),
+
+  # TylerPilot Cloud link agent (lightweight; idles when the device is not linked)
+  PythonProcess("tylerpilotd", "openpilot.sunnypilot.tylerpilot.agent", always_run),
 ]
 
 if os.path.exists("../../sunnypilot/sunnylink/uploader.py"):
