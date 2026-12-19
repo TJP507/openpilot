@@ -2,7 +2,7 @@
 """Unsparsify an Android sparse image into a raw partition image.
 
 This mirrors the `unsparsify()` routine the device uses in
-`system/hardware/tici/agnos.py`, but writes to a file and verifies the exact
+`openpilot/common/hardware/comma/agnos.py`, but writes to a file and verifies the exact
 size and SHA-256 of the resulting raw image.
 
 Usage: unsparse.py <sparse.img> <raw.img> <expected_size> <expected_sha256>

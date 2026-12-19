@@ -22,7 +22,7 @@ on:
       image:
         description: 'Build image (pin by digest for reproducibility)'
         required: false
-        default: 'ghcr.io/tjp507/openpilot-agnos-build@sha256:dd5e91fbc27dad52286ea2a8616f6d6b511e8699d1433b1c72bde8409963cdea'
+        default: 'ghcr.io/tjp507/openpilot-agnos-build@sha256:50ebabe00fbb06ea6bb9015a1181080de9482fe3183d3512b6141026bf24fc05'
       scons_cache:
         description: 'Reuse the scons cache (leave off for a true clean build)'
         required: false
@@ -46,7 +46,7 @@ concurrency:
 env:
   PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/opendbc_repo:${{ github.workspace }}/msgq_repo:${{ github.workspace }}/rednose_repo:${{ github.workspace }}/teleoprtc_repo:${{ github.workspace }}/tinygrad_repo
   CI: "1"
-  IMAGE: ${{ inputs.image || 'ghcr.io/tjp507/openpilot-agnos-build@sha256:dd5e91fbc27dad52286ea2a8616f6d6b511e8699d1433b1c72bde8409963cdea' }}
+  IMAGE: ${{ inputs.image || 'ghcr.io/tjp507/openpilot-agnos-build@sha256:50ebabe00fbb06ea6bb9015a1181080de9482fe3183d3512b6141026bf24fc05' }}
   SOURCE_REF: ${{ inputs.source_ref || github.ref_name }}
   PUBLISH_BRANCH: staging-c3x-ci
 

@@ -13,7 +13,7 @@
 
 ## 1. Current state (as found)
 
-### 1.1 The stock updater (`system/updated/updated.py`)
+### 1.1 The stock updater (`openpilot/system/updated/updated.py`)
 - **Mechanism:** `git ls-remote`/`git fetch` of `origin/<target_branch>` inside an
   **OverlayFS** staging area (`/data/safe_staging/{upper,metadata,merged}`), then
   `finalize_update()` copies the merged view to `/data/safe_staging/finalized`
@@ -24,11 +24,11 @@
   `mv $DIR /data/safe_staging/old_openpilot; mv finalized $DIR`. That
   `old_openpilot` copy is the **on-device rollback**.
 - **Channels:** git branches. Target = `UpdaterTargetBranch` param, else the
-  current branch, run through `SP_BRANCH_MIGRATIONS` (`system/version.py`).
+  current branch, run through `SP_BRANCH_MIGRATIONS` (`openpilot/common/version.py`).
 - **Trust model:** **none.** The device trusts whatever `origin/<branch>` points
   at over HTTPS. There is **no signature/attestation** on the fetched tree.
 
-### 1.2 TylerPilot's remote `update()` action (`sunnypilot/tylerpilot/actions.py`)
+### 1.2 TylerPilot's remote `update()` action (`openpilot/sunnypilot/tylerpilot/actions.py`)
 - Bypasses the stock updater: `git fetch --depth=1 origin <channel>` +
   `git checkout -f <channel>` + `git reset --hard` **in the live
   `/data/openpilot`**, then `rsync -a --delete` into
@@ -44,7 +44,7 @@
 
 ### 1.3 Channels & release flow (`AGENTS.md`)
 - `dev-c3x` → `staging-c3x` → `release-c3x` (ancestor invariant).
-- A release = bump `sunnypilot/common/version.h` → signed tag `v<version>` →
+- A release = bump `openpilot/sunnypilot/common/version.h` → signed tag `v<version>` →
   GitHub Release. Version format `YYYY.MM.PPP`.
 - The comma 3X tracks `release-c3x` and hard-resets to its head on each check —
   **anything on `release-c3x` ships immediately**.
@@ -60,7 +60,7 @@
   `sunnypilot-build-prebuilt.yaml` deletes `SConstruct`, every `SConscript` and
   the `*.onnx` models, then adds an empty `prebuilt` marker. So the build
   entrypoint was absent **by construction**, and `launch_chffrplus.sh` skips
-  `system/manager/build.py` whenever the marker is present.
+  `openpilot/system/manager/build.py` whenever the marker is present.
 - **Fix:** the build system was restored from the sunnypilot master commit the
   staging tree was built from (`c440933a65` == tag `v2026.002.002`): `SConstruct`
   + 18 `SConscript` files + the three ONNX models (real LFS content), and the
@@ -114,7 +114,7 @@ On a signed tag `v<version>` on `release-c3x`, a `release.yml` workflow:
 - *(Rejected for now)* **A. Keyless (Sigstore/cosign + GitHub OIDC)** — no
   long-lived key, but requires shipping a cosign/Sigstore verifier on-device.
 
-The pinned public key ships in `sunnypilot/tylerpilot/` and is what the agent's
+The pinned public key ships in `openpilot/sunnypilot/tylerpilot/` and is what the agent's
 update path checks.
 
 ### 3.3 Channel & staged rollout — **DECIDED: `stable`/`beta`, admin-set per device**
