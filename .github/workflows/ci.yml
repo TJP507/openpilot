@@ -1,0 +1,145 @@
+name: CI
+
+# The single CI definition for the TylerPilot fork (STANDARD §5). PR-only.
+#
+# The build job runs a real `scons --minimal` on x64 to prove the graph is
+# valid. Device (aarch64) release artifacts are built by build-prebuilt.yaml.
+#
+# The fork's baseline is not lint-clean (inherited upstream files carry ruff /
+# codespell findings), so `lint` is scoped to the fork's own directories
+# (`openpilot/sunnypilot/` and `openpilot/selfdrive/ui/sunnypilot/`); inherited
+# upstream files are left untouched. The Python test jobs run a build-free
+# subset (compiled libraries are not needed) and install only pip-resolvable
+# deps.
+#
+# Runners: all self-hosted (fleet-wide, zero GitHub minutes).
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/opendbc_repo:${{ github.workspace }}/msgq_repo:${{ github.workspace }}/rednose_repo:${{ github.workspace }}/teleoprtc_repo:${{ github.workspace }}/tinygrad_repo
+  CI: "1"
+
+jobs:
+  lint:
+    name: lint
+    runs-on: [self-hosted, linux, x64, ci]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install linters
+        run: pip install -r .github/ci-requirements.txt
+      - name: ruff check (fork dirs)
+        run: ruff check openpilot/sunnypilot openpilot/selfdrive/ui/sunnypilot
+      - name: codespell (fork dirs)
+        run: codespell openpilot/sunnypilot openpilot/selfdrive/ui/sunnypilot --ignore-words=.codespellignore
+
+  unit:
+    name: unit
+    runs-on: [self-hosted, linux, x64, ci]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: pip install -r .github/ci-requirements.txt
+      - name: Run pure-Python unit subset
+        # Build-free subset: only tests that import without compiled artifacts.
+        run: |
+          pytest -o addopts="" --confcutdir=openpilot/sunnypilot -m "not slow and not tici" \
+            openpilot/sunnypilot/common/tests/test_version_scheme.py \
+            openpilot/sunnypilot/system/tests/test_modem_format.py
+
+  tylerpilot:
+    name: tylerpilot
+    runs-on: [self-hosted, linux, x64, ci]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: pip install -r .github/ci-requirements.txt
+      - name: Run TylerPilot unit tests
+        run: |
+          if [ ! -d openpilot/sunnypilot/tylerpilot/tests ]; then
+            echo "no tylerpilot tests yet — skipping"
+            exit 0
+          fi
+          pytest -o addopts="" --confcutdir=openpilot/sunnypilot openpilot/sunnypilot/tylerpilot/tests
+
+  webdashcam:
+    name: webdashcam
+    runs-on: [self-hosted, linux, x64, ci]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: pip install -r .github/ci-requirements.txt
+      - name: Run web dash cam unit tests
+        run: pytest -o addopts="" --confcutdir=openpilot/sunnypilot -m "not slow and not tici" openpilot/sunnypilot/webdashcam/tests
+
+  build:
+    name: build
+    # Builds the tree on x64 to prove the graph is valid and produces the
+    # C/C++/nanobind artifacts. Device (aarch64) release artifacts are built by
+    # `.github/workflows/build-prebuilt.yaml` in the AGNOS image.
+    runs-on: [self-hosted, linux, x64, ci]
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - name: Sync Python environment
+        run: uv sync
+      - name: Build (scons --minimal)
+        # capnpc/cython live in .venv/bin, so activate before invoking scons.
+        run: |
+          source .venv/bin/activate
+          export PYTHONPATH="$PWD:$PWD/msgq_repo:$PWD/opendbc_repo:$PWD/rednose_repo:$PWD/teleoprtc_repo:$PWD/tinygrad_repo"
+          SKIP_TINYGRAD_COMPILE=1 scons --minimal -j"$(nproc)"
+      - name: Verify key artifacts
+        run: |
+          test -f openpilot/common/params_c.so
+          ls msgq_repo/msgq/_ipc*.so
+          ls msgq_repo/msgq/visionipc/_visionipc*.so
+          ls rednose_repo/rednose/helpers/ekf_sym_pyx.so
+          test -f openpilot/selfdrive/pandad/pandad
