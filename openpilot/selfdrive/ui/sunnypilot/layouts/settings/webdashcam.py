@@ -10,7 +10,7 @@ is started/stopped by the process manager from sunnypilot/webdashcam/config.py.
 """
 from __future__ import annotations
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.sunnypilot.webdashcam import config as webdashcam
